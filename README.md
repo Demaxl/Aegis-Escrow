@@ -41,6 +41,7 @@ Decentralized escrow platform for secure peer-to-peer transactions with on-chain
 
 - Contracts:
   - `cd contracts && forge build && forge test`
+  - See [contracts/README.md](contracts/README.md) for deployment and architecture details
 - Frontend:
   - `cd frontend && npm install && npm run dev`
 - Backend:

@@ -34,3 +34,7 @@ jobs:
       - name: Test
         working-directory: contracts
         run: forge test -vvv
+
+      - name: Coverage
+        working-directory: contracts
+        run: forge coverage --report summary --ir-minimum
