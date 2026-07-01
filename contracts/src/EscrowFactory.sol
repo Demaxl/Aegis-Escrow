@@ -2,14 +2,10 @@
 pragma solidity ^0.8.24;
 
 import {AccessControl} from "@openzeppelin/contracts/access/AccessControl.sol";
-import {
-    ReentrancyGuard
-} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
+import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 import {Pausable} from "@openzeppelin/contracts/utils/Pausable.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
-import {
-    SafeERC20
-} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
+import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 
 import {IArbitratorRegistry} from "./interfaces/IArbitratorRegistry.sol";
 import {IEscrowFactory} from "./interfaces/IEscrowFactory.sol";
@@ -22,12 +18,7 @@ import {FeeLib} from "./libraries/FeeLib.sol";
 /// @dev Funds are released using a pull-payment pattern via {pendingWithdrawals} and {withdraw}.
 ///      State-changing fund movements follow checks-effects-interactions and are guarded by
 ///      {ReentrancyGuard}. Creation and funding can be halted with {Pausable}.
-contract EscrowFactory is
-    AccessControl,
-    ReentrancyGuard,
-    Pausable,
-    IEscrowFactory
-{
+contract EscrowFactory is AccessControl, ReentrancyGuard, Pausable, IEscrowFactory {
     using SafeERC20 for IERC20;
 
     /// @notice Sentinel token address representing the native currency.
@@ -62,16 +53,13 @@ contract EscrowFactory is
     /// @param treasury_ The treasury address that accrues fees; must be non-zero.
     /// @param protocolFeeBps_ The initial protocol fee in basis points; must not exceed {MAX_PROTOCOL_FEE_BPS}.
     /// @param disputeFee_ The initial flat dispute fee in native currency.
-    constructor(
-        address admin,
-        address treasury_,
-        uint256 protocolFeeBps_,
-        uint256 disputeFee_
-    ) {
-        if (admin == address(0) || treasury_ == address(0))
+    constructor(address admin, address treasury_, uint256 protocolFeeBps_, uint256 disputeFee_) {
+        if (admin == address(0) || treasury_ == address(0)) {
             revert EscrowTypes.InvalidAddress();
-        if (protocolFeeBps_ > MAX_PROTOCOL_FEE_BPS)
+        }
+        if (protocolFeeBps_ > MAX_PROTOCOL_FEE_BPS) {
             revert EscrowTypes.InvalidFeeBps();
+        }
 
         _grantRole(DEFAULT_ADMIN_ROLE, admin);
         treasury = treasury_;
@@ -88,11 +76,13 @@ contract EscrowFactory is
         EscrowTypes.FeeModel feeModel,
         uint256 expiry
     ) external whenNotPaused returns (uint256 id) {
-        if (seller == address(0) || seller == msg.sender)
+        if (seller == address(0) || seller == msg.sender) {
             revert EscrowTypes.InvalidAddress();
+        }
         if (amount == 0) revert EscrowTypes.InvalidAmount();
-        if (uint8(feeModel) > uint8(EscrowTypes.FeeModel.SHARED))
+        if (uint8(feeModel) > uint8(EscrowTypes.FeeModel.SHARED)) {
             revert EscrowTypes.InvalidFeeModel();
+        }
 
         id = nextId++;
         uint256 protocolFee = FeeLib.computeProtocolFee(amount, protocolFeeBps);
@@ -115,45 +105,28 @@ contract EscrowFactory is
             expiry: expiry
         });
 
-        emit EscrowCreated(
-            id,
-            msg.sender,
-            seller,
-            token,
-            amount,
-            feeModel,
-            descriptionHash,
-            expiry
-        );
+        emit EscrowCreated(id, msg.sender, seller, token, amount, feeModel, descriptionHash, expiry);
     }
 
     /// @inheritdoc IEscrowFactory
-    function fundEscrow(
-        uint256 id
-    ) external payable nonReentrant whenNotPaused {
+    function fundEscrow(uint256 id) external payable nonReentrant whenNotPaused {
         EscrowTypes.Escrow storage escrow = _requireEscrow(id);
         if (escrow.buyer != msg.sender) revert EscrowTypes.Unauthorized();
-        if (escrow.state != EscrowTypes.EscrowState.CREATED)
+        if (escrow.state != EscrowTypes.EscrowState.CREATED) {
             revert EscrowTypes.InvalidState();
-        if (escrow.expiry != 0 && block.timestamp > escrow.expiry)
+        }
+        if (escrow.expiry != 0 && block.timestamp > escrow.expiry) {
             revert EscrowTypes.EscrowExpired();
+        }
 
         EscrowTypes.FeeModel feeModel = escrow.feeModel;
-        uint256 required = FeeLib.fundingRequired(
-            escrow.amount,
-            escrow.protocolFee,
-            feeModel
-        );
+        uint256 required = FeeLib.fundingRequired(escrow.amount, escrow.protocolFee, feeModel);
 
         if (escrow.token == NATIVE_TOKEN) {
             if (msg.value != required) revert EscrowTypes.InvalidValue();
         } else {
             if (msg.value != 0) revert EscrowTypes.InvalidValue();
-            IERC20(escrow.token).safeTransferFrom(
-                msg.sender,
-                address(this),
-                required
-            );
+            IERC20(escrow.token).safeTransferFrom(msg.sender, address(this), required);
         }
 
         escrow.state = EscrowTypes.EscrowState.FUNDED;
@@ -166,8 +139,9 @@ contract EscrowFactory is
     function acceptEscrow(uint256 id) external {
         EscrowTypes.Escrow storage escrow = _requireEscrow(id);
         if (escrow.seller != msg.sender) revert EscrowTypes.Unauthorized();
-        if (escrow.state != EscrowTypes.EscrowState.FUNDED)
+        if (escrow.state != EscrowTypes.EscrowState.FUNDED) {
             revert EscrowTypes.InvalidState();
+        }
 
         escrow.state = EscrowTypes.EscrowState.ACCEPTED;
         escrow.sellerAccepted = true;
@@ -180,8 +154,9 @@ contract EscrowFactory is
     function rejectEscrow(uint256 id) external nonReentrant {
         EscrowTypes.Escrow storage escrow = _requireEscrow(id);
         if (escrow.seller != msg.sender) revert EscrowTypes.Unauthorized();
-        if (escrow.state != EscrowTypes.EscrowState.FUNDED)
+        if (escrow.state != EscrowTypes.EscrowState.FUNDED) {
             revert EscrowTypes.InvalidState();
+        }
 
         _refundBuyer(escrow);
         escrow.state = EscrowTypes.EscrowState.CANCELLED;
@@ -195,8 +170,9 @@ contract EscrowFactory is
     function markDelivered(uint256 id) external {
         EscrowTypes.Escrow storage escrow = _requireEscrow(id);
         if (escrow.seller != msg.sender) revert EscrowTypes.Unauthorized();
-        if (escrow.state != EscrowTypes.EscrowState.ACCEPTED)
+        if (escrow.state != EscrowTypes.EscrowState.ACCEPTED) {
             revert EscrowTypes.InvalidState();
+        }
 
         escrow.state = EscrowTypes.EscrowState.DELIVERED;
         escrow.updatedAt = block.timestamp;
@@ -208,8 +184,9 @@ contract EscrowFactory is
     function confirmReceipt(uint256 id) external nonReentrant {
         EscrowTypes.Escrow storage escrow = _requireEscrow(id);
         if (escrow.buyer != msg.sender) revert EscrowTypes.Unauthorized();
-        if (escrow.state != EscrowTypes.EscrowState.DELIVERED)
+        if (escrow.state != EscrowTypes.EscrowState.DELIVERED) {
             revert EscrowTypes.InvalidState();
+        }
 
         _settleToSeller(escrow);
         escrow.state = EscrowTypes.EscrowState.COMPLETED;
@@ -222,10 +199,7 @@ contract EscrowFactory is
     function cancelEscrow(uint256 id) external nonReentrant {
         EscrowTypes.Escrow storage escrow = _requireEscrow(id);
         if (escrow.buyer != msg.sender) revert EscrowTypes.Unauthorized();
-        if (
-            escrow.state != EscrowTypes.EscrowState.CREATED &&
-            escrow.state != EscrowTypes.EscrowState.FUNDED
-        ) {
+        if (escrow.state != EscrowTypes.EscrowState.CREATED && escrow.state != EscrowTypes.EscrowState.FUNDED) {
             revert EscrowTypes.InvalidState();
         }
 
@@ -242,12 +216,12 @@ contract EscrowFactory is
     /// @inheritdoc IEscrowFactory
     function raiseDispute(uint256 id) external payable nonReentrant {
         EscrowTypes.Escrow storage escrow = _requireEscrow(id);
-        if (msg.sender != escrow.buyer && msg.sender != escrow.seller)
+        if (msg.sender != escrow.buyer && msg.sender != escrow.seller) {
             revert EscrowTypes.Unauthorized();
+        }
         if (
-            escrow.state != EscrowTypes.EscrowState.FUNDED &&
-            escrow.state != EscrowTypes.EscrowState.ACCEPTED &&
-            escrow.state != EscrowTypes.EscrowState.DELIVERED
+            escrow.state != EscrowTypes.EscrowState.FUNDED && escrow.state != EscrowTypes.EscrowState.ACCEPTED
+                && escrow.state != EscrowTypes.EscrowState.DELIVERED
         ) revert EscrowTypes.InvalidState();
         if (msg.value != escrow.disputeFee) revert EscrowTypes.InvalidValue();
 
@@ -261,22 +235,18 @@ contract EscrowFactory is
     }
 
     /// @inheritdoc IEscrowFactory
-    function resolveDispute(
-        uint256 id,
-        EscrowTypes.Resolution resolution,
-        uint256 splitBps
-    ) external nonReentrant {
+    function resolveDispute(uint256 id, EscrowTypes.Resolution resolution, uint256 splitBps) external nonReentrant {
         EscrowTypes.Escrow storage escrow = _requireEscrow(id);
-        if (!arbitratorRegistry.isArbitrator(msg.sender))
+        if (!arbitratorRegistry.isArbitrator(msg.sender)) {
             revert EscrowTypes.Unauthorized();
-        if (escrow.state != EscrowTypes.EscrowState.DISPUTED)
+        }
+        if (escrow.state != EscrowTypes.EscrowState.DISPUTED) {
             revert EscrowTypes.InvalidState();
-        if (uint8(resolution) > uint8(EscrowTypes.Resolution.SPLIT))
+        }
+        if (uint8(resolution) > uint8(EscrowTypes.Resolution.SPLIT)) {
             revert EscrowTypes.InvalidResolution();
-        if (
-            resolution == EscrowTypes.Resolution.SPLIT &&
-            splitBps > FeeLib.BPS_DENOMINATOR
-        ) {
+        }
+        if (resolution == EscrowTypes.Resolution.SPLIT && splitBps > FeeLib.BPS_DENOMINATOR) {
             revert EscrowTypes.InvalidSplitBps();
         }
 
@@ -287,16 +257,8 @@ contract EscrowFactory is
         } else if (resolution == EscrowTypes.Resolution.PAY_SELLER) {
             _settleToSeller(escrow);
         } else {
-            (
-                uint256 buyerAmount,
-                uint256 sellerAmount,
-                uint256 protocolAmount
-            ) = FeeLib.splitSettlement(
-                    escrow.amount,
-                    escrow.protocolFee,
-                    feeModel,
-                    splitBps
-                );
+            (uint256 buyerAmount, uint256 sellerAmount, uint256 protocolAmount) =
+                FeeLib.splitSettlement(escrow.amount, escrow.protocolFee, feeModel, splitBps);
             _creditWithdrawal(escrow.buyer, escrow.token, buyerAmount);
             _creditWithdrawal(escrow.seller, escrow.token, sellerAmount);
             _creditWithdrawal(treasury, escrow.token, protocolAmount);
@@ -316,7 +278,7 @@ contract EscrowFactory is
         pendingWithdrawals[msg.sender][token] = 0;
 
         if (token == NATIVE_TOKEN) {
-            (bool success, ) = msg.sender.call{value: amount}("");
+            (bool success,) = msg.sender.call{value: amount}("");
             if (!success) revert EscrowTypes.TransferFailed();
         } else {
             IERC20(token).safeTransfer(msg.sender, amount);
@@ -328,11 +290,10 @@ contract EscrowFactory is
     /// @notice Updates the protocol fee rate. Existing escrows retain the fee set at creation.
     /// @dev Restricted to admins. Reverts if `newFeeBps` exceeds {MAX_PROTOCOL_FEE_BPS}.
     /// @param newFeeBps The new protocol fee in basis points.
-    function setProtocolFeeBps(
-        uint256 newFeeBps
-    ) external onlyRole(DEFAULT_ADMIN_ROLE) {
-        if (newFeeBps > MAX_PROTOCOL_FEE_BPS)
+    function setProtocolFeeBps(uint256 newFeeBps) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        if (newFeeBps > MAX_PROTOCOL_FEE_BPS) {
             revert EscrowTypes.InvalidFeeBps();
+        }
         uint256 oldFeeBps = protocolFeeBps;
         protocolFeeBps = newFeeBps;
         emit ProtocolFeeUpdated(oldFeeBps, newFeeBps);
@@ -341,9 +302,7 @@ contract EscrowFactory is
     /// @notice Updates the flat dispute fee applied to newly created escrows.
     /// @dev Restricted to admins. Existing escrows retain the dispute fee set at creation.
     /// @param newFee The new dispute fee in native currency.
-    function setDisputeFee(
-        uint256 newFee
-    ) external onlyRole(DEFAULT_ADMIN_ROLE) {
+    function setDisputeFee(uint256 newFee) external onlyRole(DEFAULT_ADMIN_ROLE) {
         uint256 oldFee = disputeFee;
         disputeFee = newFee;
         emit DisputeFeeUpdated(oldFee, newFee);
@@ -352,9 +311,7 @@ contract EscrowFactory is
     /// @notice Updates the treasury address that accrues fees.
     /// @dev Restricted to admins. Reverts if `newTreasury` is the zero address.
     /// @param newTreasury The new treasury address.
-    function setTreasury(
-        address newTreasury
-    ) external onlyRole(DEFAULT_ADMIN_ROLE) {
+    function setTreasury(address newTreasury) external onlyRole(DEFAULT_ADMIN_ROLE) {
         if (newTreasury == address(0)) revert EscrowTypes.InvalidAddress();
         address oldTreasury = treasury;
         treasury = newTreasury;
@@ -364,9 +321,7 @@ contract EscrowFactory is
     /// @notice Sets the arbitrator registry used to authorize dispute resolution.
     /// @dev Restricted to admins. Reverts if `registry` is the zero address.
     /// @param registry The new arbitrator registry address.
-    function setArbitratorRegistry(
-        address registry
-    ) external onlyRole(DEFAULT_ADMIN_ROLE) {
+    function setArbitratorRegistry(address registry) external onlyRole(DEFAULT_ADMIN_ROLE) {
         if (registry == address(0)) revert EscrowTypes.InvalidAddress();
         address oldRegistry = address(arbitratorRegistry);
         arbitratorRegistry = IArbitratorRegistry(registry);
@@ -381,11 +336,11 @@ contract EscrowFactory is
     /// @param token The token to withdraw (zero address for native currency).
     /// @param to The recipient of the withdrawn fees.
     /// @param amount The amount to withdraw.
-    function withdrawFees(
-        address token,
-        address to,
-        uint256 amount
-    ) external onlyRole(DEFAULT_ADMIN_ROLE) nonReentrant {
+    function withdrawFees(address token, address to, uint256 amount)
+        external
+        onlyRole(DEFAULT_ADMIN_ROLE)
+        nonReentrant
+    {
         if (to == address(0)) revert EscrowTypes.InvalidAddress();
         if (amount == 0) revert EscrowTypes.InvalidAmount();
 
@@ -394,7 +349,7 @@ contract EscrowFactory is
         pendingWithdrawals[treasury][token] = accrued - amount;
 
         if (token == NATIVE_TOKEN) {
-            (bool success, ) = to.call{value: amount}("");
+            (bool success,) = to.call{value: amount}("");
             if (!success) revert EscrowTypes.TransferFailed();
         } else {
             IERC20(token).safeTransfer(to, amount);
@@ -416,18 +371,14 @@ contract EscrowFactory is
     }
 
     /// @inheritdoc IEscrowFactory
-    function getEscrow(
-        uint256 id
-    ) external view returns (EscrowTypes.Escrow memory) {
+    function getEscrow(uint256 id) external view returns (EscrowTypes.Escrow memory) {
         return _escrows[id];
     }
 
     /// @dev Loads an escrow by id and reverts with {EscrowTypes.InvalidState} if it does not exist.
     /// @param id The escrow identifier.
     /// @return escrow Storage reference to the escrow record.
-    function _requireEscrow(
-        uint256 id
-    ) internal view returns (EscrowTypes.Escrow storage escrow) {
+    function _requireEscrow(uint256 id) internal view returns (EscrowTypes.Escrow storage escrow) {
         escrow = _escrows[id];
         if (escrow.buyer == address(0)) revert EscrowTypes.InvalidState();
     }
@@ -436,11 +387,7 @@ contract EscrowFactory is
     /// @param escrow Storage reference to the escrow being refunded.
     function _refundBuyer(EscrowTypes.Escrow storage escrow) internal {
         EscrowTypes.FeeModel feeModel = escrow.feeModel;
-        uint256 refund = FeeLib.refundAmount(
-            escrow.amount,
-            escrow.protocolFee,
-            feeModel
-        );
+        uint256 refund = FeeLib.refundAmount(escrow.amount, escrow.protocolFee, feeModel);
         _creditWithdrawal(escrow.buyer, escrow.token, refund);
     }
 
@@ -448,11 +395,7 @@ contract EscrowFactory is
     /// @param escrow Storage reference to the escrow being settled.
     function _settleToSeller(EscrowTypes.Escrow storage escrow) internal {
         EscrowTypes.FeeModel feeModel = escrow.feeModel;
-        (uint256 sellerAmount, uint256 protocolAmount) = FeeLib.settlement(
-            escrow.amount,
-            escrow.protocolFee,
-            feeModel
-        );
+        (uint256 sellerAmount, uint256 protocolAmount) = FeeLib.settlement(escrow.amount, escrow.protocolFee, feeModel);
         _creditWithdrawal(escrow.seller, escrow.token, sellerAmount);
         _creditWithdrawal(treasury, escrow.token, protocolAmount);
     }
@@ -461,11 +404,7 @@ contract EscrowFactory is
     /// @param user The account to credit.
     /// @param token The token to credit (zero address for native currency).
     /// @param amount The amount to credit.
-    function _creditWithdrawal(
-        address user,
-        address token,
-        uint256 amount
-    ) internal {
+    function _creditWithdrawal(address user, address token, uint256 amount) internal {
         if (amount == 0) return;
         pendingWithdrawals[user][token] += amount;
     }
