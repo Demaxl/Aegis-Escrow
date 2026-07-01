@@ -256,13 +256,79 @@ contract EscrowFactoryUnitTest is Test {
     }
 
     function test_withdrawFees() public {
-        vm.deal(address(factory), 1 ether);
-        uint256 treasuryBefore = treasury.balance;
+        _completeNativeHappyPath(EscrowTypes.FeeModel.BUYER_PAYS);
+        uint256 accrued = factory.pendingWithdrawals(treasury, EscrowTypes.NATIVE_TOKEN);
+        assertEq(accrued, _protocolFee());
+
+        address feeRecipient = makeAddr("feeRecipient");
+        uint256 recipientBefore = feeRecipient.balance;
 
         vm.prank(admin);
-        factory.withdrawFees(EscrowTypes.NATIVE_TOKEN, treasury, 0.5 ether);
+        factory.withdrawFees(EscrowTypes.NATIVE_TOKEN, feeRecipient, accrued);
 
-        assertEq(treasury.balance, treasuryBefore + 0.5 ether);
+        assertEq(feeRecipient.balance, recipientBefore + accrued);
+        assertEq(factory.pendingWithdrawals(treasury, EscrowTypes.NATIVE_TOKEN), 0);
+    }
+
+    function test_withdrawFeesPartialDecrementsLedger() public {
+        _completeNativeHappyPath(EscrowTypes.FeeModel.BUYER_PAYS);
+        uint256 accrued = factory.pendingWithdrawals(treasury, EscrowTypes.NATIVE_TOKEN);
+        uint256 sweep = accrued / 2;
+
+        vm.prank(admin);
+        factory.withdrawFees(EscrowTypes.NATIVE_TOKEN, treasury, sweep);
+
+        assertEq(factory.pendingWithdrawals(treasury, EscrowTypes.NATIVE_TOKEN), accrued - sweep);
+    }
+
+    function test_revert_withdrawFeesExceedsAccrued() public {
+        // Seller funds remain in the contract balance after completion; the admin must not be able
+        // to sweep more than the treasury has actually accrued.
+        _completeNativeHappyPath(EscrowTypes.FeeModel.BUYER_PAYS);
+        uint256 accrued = factory.pendingWithdrawals(treasury, EscrowTypes.NATIVE_TOKEN);
+
+        vm.prank(admin);
+        vm.expectRevert(EscrowTypes.InsufficientFeeBalance.selector);
+        factory.withdrawFees(EscrowTypes.NATIVE_TOKEN, treasury, accrued + 1);
+    }
+
+    function test_revert_withdrawFeesKeepsUserWithdrawalsSolvent() public {
+        // After sweeping all accrued fees, the seller's pull-payment balance must still be honored.
+        uint256 id = _completeNativeHappyPath(EscrowTypes.FeeModel.BUYER_PAYS);
+        EscrowTypes.Escrow memory escrow = factory.getEscrow(id);
+        assertEq(uint8(escrow.state), uint8(EscrowTypes.EscrowState.COMPLETED));
+
+        uint256 accrued = factory.pendingWithdrawals(treasury, EscrowTypes.NATIVE_TOKEN);
+        (uint256 sellerAmount,) = FeeLib.settlement(AMOUNT, _protocolFee(), EscrowTypes.FeeModel.BUYER_PAYS);
+
+        vm.prank(admin);
+        factory.withdrawFees(EscrowTypes.NATIVE_TOKEN, treasury, accrued);
+
+        uint256 sellerBefore = seller.balance;
+        vm.prank(seller);
+        factory.withdraw(EscrowTypes.NATIVE_TOKEN);
+        assertEq(seller.balance, sellerBefore + sellerAmount);
+    }
+
+    function test_revert_withdrawFeesInvalidParams() public {
+        _completeNativeHappyPath(EscrowTypes.FeeModel.BUYER_PAYS);
+
+        vm.startPrank(admin);
+        vm.expectRevert(EscrowTypes.InvalidAddress.selector);
+        factory.withdrawFees(EscrowTypes.NATIVE_TOKEN, address(0), 1);
+
+        vm.expectRevert(EscrowTypes.InvalidAmount.selector);
+        factory.withdrawFees(EscrowTypes.NATIVE_TOKEN, treasury, 0);
+        vm.stopPrank();
+    }
+
+    function test_revert_strangerCannotWithdrawFees() public {
+        _completeNativeHappyPath(EscrowTypes.FeeModel.BUYER_PAYS);
+        uint256 accrued = factory.pendingWithdrawals(treasury, EscrowTypes.NATIVE_TOKEN);
+
+        vm.prank(stranger);
+        vm.expectRevert();
+        factory.withdrawFees(EscrowTypes.NATIVE_TOKEN, stranger, accrued);
     }
 
     function test_reentrancyFundBlocked() public {
