@@ -21,6 +21,21 @@
         </button>
       </div>
     </template>
+
+    <UModal v-model:open="showError" title="Wallet connection error" :ui="{ footer: 'justify-end' }">
+      <template #body>
+        <div class="flex items-start gap-3">
+          <UIcon name="i-lucide-triangle-alert" class="mt-0.5 size-5 shrink-0 text-red-400" />
+          <p class="text-sm text-slate-300">
+            {{ wallet.error }}
+          </p>
+        </div>
+      </template>
+
+      <template #footer="{ close }">
+        <UButton label="Dismiss" color="neutral" variant="outline" @click="close" />
+      </template>
+    </UModal>
   </div>
 </template>
 
@@ -28,4 +43,11 @@
 import { shortAddress } from '~/utils/escrow'
 
 const wallet = useWalletStore()
+
+const showError = computed({
+  get: () => wallet.error !== null,
+  set: (value) => {
+    if (!value) wallet.error = null
+  },
+})
 </script>
