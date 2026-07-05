@@ -5,7 +5,17 @@ export default defineNuxtConfig({
   compatibilityDate: '2025-05-28',
   devtools: { enabled: true },
   css: ['~/assets/css/main.css'],
-  modules: ['@pinia/nuxt', '@vueuse/nuxt'],
+  modules: ['@pinia/nuxt', '@vueuse/nuxt', '@nuxt/ui'],
+  typescript: {
+    tsConfig: {
+      compilerOptions: {
+        // ethers `Contract` methods are exposed via an index signature; Nuxt 4
+        // flipped `noUncheckedIndexedAccess` on by default, which would flag
+        // every runtime-safe contract call. Keep the pre-v4 behavior.
+        noUncheckedIndexedAccess: false,
+      },
+    },
+  },
   vite: {
     plugins: [
       tailwindcss()

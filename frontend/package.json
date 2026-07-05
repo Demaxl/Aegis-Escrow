@@ -11,12 +11,13 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@nuxt/ui": "^4.9.0",
     "@pinia/nuxt": "^0.11.0",
     "@tailwindcss/vite": "^4.3.0",
     "@vueuse/core": "^13.0.0",
     "@vueuse/nuxt": "^13.0.0",
     "ethers": "^6.13.5",
-    "nuxt": "^3.16.0",
+    "nuxt": "^4.4.8",
     "pinia": "^3.0.1",
     "vue": "^3.5.13",
     "vue-router": "^4.5.0"
@@ -30,7 +31,7 @@
     "eslint": "^9.22.0",
     "eslint-plugin-vue": "^10.9.1",
     "happy-dom": "^20.10.6",
-    "tailwindcss": "^4.3.0",
+    "tailwindcss": "^4.3.2",
     "typescript": "^5.8.2",
     "vitest": "^4.1.9",
     "vue-eslint-parser": "^10.4.0",
