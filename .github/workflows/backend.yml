@@ -64,6 +64,10 @@ jobs:
         working-directory: backend
         run: python manage.py check
 
+      - name: Missing migrations check
+        working-directory: backend
+        run: python manage.py makemigrations --check --dry-run
+
       - name: Pytest
         working-directory: backend
         run: pytest

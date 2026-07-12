@@ -49,7 +49,7 @@ The system must prioritize:
 │ Wallet Integration + UI/UX   │
 └──────────────┬───────────────┘
                │
-               │ ethers.js 
+               │ ethers.js
                │
 ┌──────────────▼───────────────┐
 │       Smart Contracts        │
@@ -82,12 +82,12 @@ Buyer can:
 
 - Create escrow agreement
 - Specify:
-    - seller address
-    - payment token
-    - amount
-    - order description hash
-    - fee model
-    - optional expiry
+  - seller address
+  - payment token
+  - amount
+  - order description hash
+  - fee model
+  - optional expiry
 
 ---
 
@@ -330,8 +330,6 @@ It handles:
 
 - dispute communication
 - websocket messaging
-- indexing blockchain events
-- notification system
 - moderation/admin operations
 
 ---
@@ -380,24 +378,6 @@ sender_wallet
 message
 created_at
 ```
-
----
-
-# 8.4 Escrow Event Index
-
-```sql
-escrow_events
---------------
-id
-escrow_id
-event_type
-tx_hash
-block_number
-payload
-created_at
-```
-
----
 
 ---
 
@@ -599,7 +579,7 @@ GitHub Actions:
 - CI/CD pipeline
 
 ## Deliverables
- 
+
 - GitHub repository
 - Docker Compose
 - README
@@ -675,7 +655,6 @@ Build backend APIs.
 - JWT auth
 - Wallet signature auth
 - PostgreSQL setup
-- Escrow indexing
 
 ## Completion Requirements
 
