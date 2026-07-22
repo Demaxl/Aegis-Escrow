@@ -85,6 +85,11 @@ export function useEscrowFactory() {
     return new Contract(factoryAddress, escrowFactoryAbi, signer)
   }
 
+  async function registryWriteContract(): Promise<Contract> {
+    const signer = await wallet.getSigner()
+    return new Contract(registryAddress, arbitratorRegistryAbi, signer)
+  }
+
   return {
     factoryAddress,
     registryAddress,
@@ -92,6 +97,7 @@ export function useEscrowFactory() {
     readContract,
     registryReadContract,
     writeContract,
+    registryWriteContract,
     normalizeEscrow,
     parseContractError,
   }

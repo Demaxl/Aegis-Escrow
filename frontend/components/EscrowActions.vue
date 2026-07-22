@@ -11,7 +11,12 @@
       />
     </div>
 
-    <DisputeResolvePanel v-if="showResolve" :escrow="escrow" @refresh="emit('refresh')" />
+    <DisputeResolvePanel
+      v-if="showResolve"
+      :escrow="escrow"
+      :dispute-id="disputeId"
+      @refresh="emit('refresh')"
+    />
 
     <div v-if="pending > 0n" class="rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-4">
       <div class="mb-2 flex items-center justify-between text-sm">
@@ -40,6 +45,7 @@ const props = defineProps<{
   pending: bigint
   tokenDecimals: number
   tokenSymbol: string
+  disputeId?: number | null
 }>()
 
 const emit = defineEmits<{ refresh: [] }>()
@@ -100,7 +106,24 @@ async function simpleCall(method: 'acceptEscrow' | 'rejectEscrow' | 'markDeliver
 async function raiseDispute() {
   const contract = await writeContract()
   const tx = await contract.raiseDispute(props.escrow.id, { value: props.escrow.disputeFee })
-  await tx.wait()
+  const receipt = await tx.wait()
+
+  const { ensureAuthenticated, auth } = useAuth()
+  const { createDispute } = useDispute()
+  try {
+    if (!auth.isAuthenticated) {
+      await ensureAuthenticated()
+    }
+    await createDispute({
+      escrow_id: props.escrow.id,
+      buyer_address: props.escrow.buyer,
+      seller_address: props.escrow.seller,
+      raised_by: props.account!,
+      tx_hash: receipt?.hash ?? tx.hash,
+    })
+  } catch (e) {
+    console.error('Failed to register off-chain dispute record:', e)
+  }
 }
 
 async function withdraw() {

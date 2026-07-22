@@ -28,10 +28,12 @@ INSTALLED_APPS = [
     'channels',
     'core',
     'users',
+    'disputes',
 ]
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'corsheaders.middleware.CorsMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -83,13 +85,38 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = 'static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+
+if DEBUG:
+    # Serve static files straight from the app/finders so admin assets work
+    # under Daphne without needing `collectstatic` during development.
+    WHITENOISE_USE_FINDERS = True
+    WHITENOISE_AUTOREFRESH = True
+else:
+    STORAGES = {
+        'default': {
+            'BACKEND': 'django.core.files.storage.FileSystemStorage',
+        },
+        'staticfiles': {
+            'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage',
+        },
+    }
+
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 CHANNEL_LAYERS = {
     'default': {
         'BACKEND': 'channels_redis.core.RedisChannelLayer',
         'CONFIG': {
-            'hosts': [env('REDIS_URL', default='redis://localhost:6379/0')],
+            # `socket_timeout=None` prevents redis-py 8.x's default 5s read
+            # timeout from aborting the channel layer's blocking BZPOPMIN,
+            # which otherwise tears down idle WebSocket consumers every ~5s.
+            'hosts': [
+                {
+                    'address': env('REDIS_URL', default='redis://localhost:6379/0'),
+                    'socket_timeout': None,
+                }
+            ],
         },
     },
 }
@@ -127,6 +154,18 @@ SIWE_NONCE_TTL_SECONDS = env.int('SIWE_NONCE_TTL_SECONDS', default=300)
 SIWE_CHAIN_ID = env.int(
     'SIWE_CHAIN_ID',
     default=env.int('NUXT_PUBLIC_CHAIN_ID', default=31337),
+)
+
+# Wallets that receive backend ADMIN role on SIWE login / admin API checks.
+# Defaults to the local anvil deploy account (matches DEPLOYER_ADDRESS).
+ADMIN_WALLET_ADDRESSES = env.list(
+    'ADMIN_WALLET_ADDRESSES',
+    default=[
+        env(
+            'DEPLOYER_ADDRESS',
+            default='0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266',
+        )
+    ],
 )
 
 CORS_ALLOWED_ORIGINS = env.list(

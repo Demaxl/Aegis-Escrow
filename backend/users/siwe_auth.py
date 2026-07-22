@@ -13,6 +13,7 @@ from siwe import SiweMessage, VerificationError
 
 from .managers import normalize_wallet_address
 from .models import SiweNonce, User
+from .permissions import promote_configured_admin
 
 _NONCE_ALPHABET = string.ascii_letters + string.digits
 
@@ -76,4 +77,5 @@ def verify_message(message: str, signature: str) -> User:
     nonce_record.save(update_fields=['consumed_at'])
 
     user, _ = User.objects.get_or_create(wallet_address=address)
+    promote_configured_admin(user)
     return user

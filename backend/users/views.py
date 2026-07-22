@@ -5,11 +5,15 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from .managers import normalize_wallet_address
+from .models import User
+from .permissions import IsAdmin
 from .serializers import (
     NonceRequestSerializer,
     NonceResponseSerializer,
     UserSerializer,
     VerifySerializer,
+    WalletAddressSerializer,
 )
 from .siwe_auth import SiweAuthError, create_nonce, verify_message
 
@@ -73,3 +77,50 @@ class MeView(APIView):
 
     def get(self, request):
         return Response(UserSerializer(request.user).data)
+
+
+class AdminArbitratorUpsertView(APIView):
+    """Create or upgrade a backend user to the arbitrator role."""
+
+    permission_classes = [IsAuthenticated, IsAdmin]
+
+    def post(self, request):
+        serializer = WalletAddressSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            address = normalize_wallet_address(serializer.validated_data['wallet_address'])
+        except ValueError as exc:
+            return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+        user, created = User.objects.get_or_create(wallet_address=address)
+        if user.role != User.Role.ADMIN:
+            user.role = User.Role.ARBITRATOR
+            user.save(update_fields=['role', 'updated_at'])
+
+        return Response(
+            UserSerializer(user).data,
+            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+        )
+
+
+class AdminArbitratorDestroyView(APIView):
+    """Demote an arbitrator backend user back to the default user role."""
+
+    permission_classes = [IsAuthenticated, IsAdmin]
+
+    def delete(self, request, wallet_address: str):
+        try:
+            address = normalize_wallet_address(wallet_address)
+        except ValueError as exc:
+            return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            user = User.objects.get(wallet_address=address)
+        except User.DoesNotExist:
+            return Response(status=status.HTTP_204_NO_CONTENT)
+
+        if user.role == User.Role.ARBITRATOR:
+            user.role = User.Role.USER
+            user.save(update_fields=['role', 'updated_at'])
+
+        return Response(status=status.HTTP_204_NO_CONTENT)

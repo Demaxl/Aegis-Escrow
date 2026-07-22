@@ -29,8 +29,21 @@ services:
     build:
       context: .
       dockerfile: docker/contracts.Dockerfile
+    env_file:
+      - .env
+    environment:
+      DEPLOYER_ADDRESS: ${DEPLOYER_ADDRESS:-0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266}
+      TREASURY: ${TREASURY:-0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266}
+      PROTOCOL_FEE_BPS: ${PROTOCOL_FEE_BPS:-250}
+      DISPUTE_FEE: ${DISPUTE_FEE:-10000000000000000}
     ports:
       - "8545:8545"
+    healthcheck:
+      test: ["CMD", "test", "-f", "/tmp/aegis-contracts-deployed"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+      start_period: 20s
 
   backend:
     build:
@@ -39,10 +52,12 @@ services:
     env_file:
       - .env
     environment:
-      DATABASE_URL: postgresql://aegis:aegis_dev_password@postgres:5432/aegis
-      REDIS_URL: redis://redis:6379/0
+      DATABASE_URL: ${DATABASE_URL:-postgresql://aegis:aegis_dev_password@postgres:5432/aegis}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-dev-insecure-secret-key}
       DJANGO_DEBUG: ${DJANGO_DEBUG:-true}
+    volumes:
+      - ./backend:/app
     ports:
       - "8000:8000"
     depends_on:
@@ -62,13 +77,20 @@ services:
       - .env
     environment:
       NUXT_PUBLIC_APP_NAME: ${NUXT_PUBLIC_APP_NAME:-Aegis Escrow}
-      NUXT_PUBLIC_RPC_URL: ${NUXT_PUBLIC_RPC_URL:-http://anvil:8545}
+      NUXT_PUBLIC_RPC_URL: ${NUXT_PUBLIC_RPC_URL:-http://localhost:8545}
       NUXT_PUBLIC_BACKEND_URL: ${NUXT_PUBLIC_BACKEND_URL:-http://localhost:8000}
+    volumes:
+      - ./frontend:/app
+      # Keep image-installed deps; host mount would otherwise hide them.
+      - frontend_node_modules:/app/node_modules
     ports:
       - "3000:3000"
     depends_on:
-      - backend
-      - anvil
+      backend:
+        condition: service_started
+      anvil:
+        condition: service_healthy
 
 volumes:
   postgres_data:
+  frontend_node_modules:

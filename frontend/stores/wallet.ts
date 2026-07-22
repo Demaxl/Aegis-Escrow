@@ -1,9 +1,22 @@
-import { BrowserProvider, type Eip1193Provider, type Signer } from 'ethers'
+import { BrowserProvider, getAddress, type Eip1193Provider, type Signer } from 'ethers'
 import { defineStore } from 'pinia'
 
 interface InjectedProvider extends Eip1193Provider {
   on?: (event: string, handler: (...args: unknown[]) => void) => void
   removeListener?: (event: string, handler: (...args: unknown[]) => void) => void
+}
+
+/**
+ * Wallets return lowercase addresses, but the SIWE backend requires an EIP-55
+ * checksummed address. Normalize once here so every consumer stays consistent.
+ */
+function toChecksum(address: string | null | undefined): string | null {
+  if (!address) return null
+  try {
+    return getAddress(address)
+  } catch {
+    return null
+  }
 }
 
 function getInjected(): InjectedProvider | null {
@@ -45,6 +58,8 @@ export const useWalletStore = defineStore('wallet', () => {
   }
 
   async function connect() {
+    console.log("Connecting");
+    
     error.value = null
     const injected = getInjected()
     if (!injected) {
@@ -54,7 +69,7 @@ export const useWalletStore = defineStore('wallet', () => {
     connecting.value = true
     try {
       const accounts = (await injected.request({ method: 'eth_requestAccounts' })) as string[]
-      account.value = accounts[0] ?? null
+      account.value = toChecksum(accounts[0])
       await refreshChainId()
     } catch (e) {
       error.value = e instanceof Error ? e.message : 'Failed to connect wallet.'
@@ -103,7 +118,7 @@ export const useWalletStore = defineStore('wallet', () => {
 
     accountsHandler = (...args: unknown[]) => {
       const accounts = args[0] as string[]
-      account.value = accounts?.[0] ?? null
+      account.value = toChecksum(accounts?.[0])
     }
     chainHandler = () => {
       provider = null
@@ -118,7 +133,7 @@ export const useWalletStore = defineStore('wallet', () => {
       .then((accounts) => {
         const list = accounts as string[]
         if (list.length > 0) {
-          account.value = list[0] ?? null
+          account.value = toChecksum(list[0])
           return refreshChainId()
         }
       })

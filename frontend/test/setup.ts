@@ -9,4 +9,6 @@ Object.assign(globalThis, {
   watch: vue.watch,
   watchEffect: vue.watchEffect,
   onMounted: vue.onMounted,
+  onBeforeUnmount: vue.onBeforeUnmount,
+  nextTick: vue.nextTick,
 })

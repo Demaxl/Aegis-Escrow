@@ -28,3 +28,7 @@ class UserSerializer(serializers.ModelSerializer):
         model = User
         fields = ('wallet_address', 'role', 'created_at')
         read_only_fields = fields
+
+
+class WalletAddressSerializer(serializers.Serializer):
+    wallet_address = serializers.CharField(max_length=42)

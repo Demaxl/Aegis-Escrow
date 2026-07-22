@@ -26,10 +26,15 @@
 <script setup lang="ts">
 import { RESOLUTION_LABELS, Resolution, type EscrowData } from '~/utils/escrow'
 
-const props = defineProps<{ escrow: EscrowData }>()
+const props = defineProps<{
+  escrow: EscrowData
+  disputeId?: number | null
+}>()
 const emit = defineEmits<{ refresh: [] }>()
 
 const { writeContract } = useEscrowFactory()
+const { ensureAuthenticated, auth } = useAuth()
+const { updateDispute } = useDispute()
 
 const resolution = ref<Resolution>(Resolution.REFUND_BUYER)
 const splitBps = ref(5000)
@@ -39,5 +44,19 @@ async function submit() {
   const contract = await writeContract()
   const tx = await contract.resolveDispute(props.escrow.id, resolution.value, bps)
   await tx.wait()
+
+  if (!props.disputeId) return
+  try {
+    if (!auth.isAuthenticated) {
+      await ensureAuthenticated()
+    }
+    await updateDispute(props.disputeId, {
+      status: 'resolved',
+      resolution: resolution.value,
+      split_bps: resolution.value === Resolution.SPLIT ? splitBps.value : undefined,
+    })
+  } catch (e) {
+    console.error('Failed to update off-chain dispute record:', e)
+  }
 }
 </script>
