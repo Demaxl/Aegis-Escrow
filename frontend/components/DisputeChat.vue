@@ -7,6 +7,21 @@
       </span>
     </div>
 
+    <div class="mb-3 flex flex-wrap gap-3 text-xs text-slate-400">
+      <span class="inline-flex items-center gap-1.5">
+        <span class="h-2 w-2 rounded-full bg-sky-400" />
+        Buyer
+      </span>
+      <span class="inline-flex items-center gap-1.5">
+        <span class="h-2 w-2 rounded-full bg-amber-400" />
+        Seller
+      </span>
+      <span class="inline-flex items-center gap-1.5">
+        <span class="h-2 w-2 rounded-full bg-rose-400" />
+        Arbitrator
+      </span>
+    </div>
+
     <p v-if="authError" class="mb-3 text-sm text-rose-400">{{ authError }}</p>
     <p v-else-if="socketError" class="mb-3 text-sm text-rose-400">{{ socketError }}</p>
 
@@ -29,13 +44,22 @@
       <div
         v-for="message in messages"
         :key="message.id"
-        class="rounded-lg border border-slate-800 bg-slate-900/80 px-3 py-2 text-sm"
+        class="rounded-lg border-l-4 px-3 py-2 text-sm"
+        :class="bubbleClass(message.sender_wallet)"
       >
-        <div class="mb-1 flex items-center justify-between gap-2 text-xs text-slate-400">
-          <span class="font-mono">{{ shortAddress(message.sender_wallet) }}</span>
-          <span>{{ formatIsoTimestamp(message.created_at) }}</span>
+        <div class="mb-1 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex min-w-0 items-center gap-2">
+            <span
+              class="shrink-0 rounded px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide"
+              :class="roleBadgeClass(message.sender_wallet)"
+            >
+              {{ senderLabel(message.sender_wallet) }}
+            </span>
+            <span class="truncate font-mono text-slate-500">{{ shortAddress(message.sender_wallet) }}</span>
+          </div>
+          <span class="shrink-0 text-slate-500">{{ formatIsoTimestamp(message.created_at) }}</span>
         </div>
-        <p class="whitespace-pre-wrap text-slate-200">{{ message.body }}</p>
+        <p class="whitespace-pre-wrap text-slate-100">{{ message.body }}</p>
       </div>
     </div>
 
@@ -60,8 +84,13 @@
 
 <script setup lang="ts">
 import { shortAddress } from '~/utils/escrow'
-import { formatIsoTimestamp } from '~/utils/dispute'
-import type { DisputeMessage, DisputeRecord } from '~/utils/dispute'
+import {
+  DISPUTE_SENDER_LABELS,
+  disputeSenderRole,
+  formatIsoTimestamp,
+  type DisputeRecord,
+  type DisputeSenderRole,
+} from '~/utils/dispute'
 
 const props = defineProps<{
   dispute: DisputeRecord
@@ -92,6 +121,36 @@ const draft = ref('')
 const signingIn = ref(false)
 const authError = ref<string | null>(null)
 const listEl = ref<HTMLElement | null>(null)
+
+const BUBBLE_CLASSES: Record<DisputeSenderRole, string> = {
+  buyer: 'border-sky-400 bg-sky-500/10',
+  seller: 'border-amber-400 bg-amber-500/10',
+  arbitrator: 'border-rose-400 bg-rose-500/10',
+  unknown: 'border-slate-600 bg-slate-900/80',
+}
+
+const BADGE_CLASSES: Record<DisputeSenderRole, string> = {
+  buyer: 'bg-sky-500/20 text-sky-300',
+  seller: 'bg-amber-500/20 text-amber-300',
+  arbitrator: 'bg-rose-500/20 text-rose-300',
+  unknown: 'bg-slate-700 text-slate-300',
+}
+
+function roleFor(senderWallet: string): DisputeSenderRole {
+  return disputeSenderRole(props.dispute, senderWallet)
+}
+
+function senderLabel(senderWallet: string): string {
+  return DISPUTE_SENDER_LABELS[roleFor(senderWallet)]
+}
+
+function bubbleClass(senderWallet: string): string {
+  return BUBBLE_CLASSES[roleFor(senderWallet)]
+}
+
+function roleBadgeClass(senderWallet: string): string {
+  return BADGE_CLASSES[roleFor(senderWallet)]
+}
 
 async function loadHistory() {
   const history = await listMessages(props.dispute.id)

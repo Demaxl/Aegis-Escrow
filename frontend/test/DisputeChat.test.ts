@@ -53,32 +53,42 @@ vi.mock('~/composables/useDisputeSocket', () => ({
   }),
 }))
 
+function mockGlobals(messages = ref([] as Array<{
+  id: number
+  dispute_id: number
+  sender_wallet: string
+  body: string
+  created_at: string
+}>)) {
+  Object.assign(globalThis, {
+    useAuthStore: () => ({
+      isAuthenticated: false,
+      accessToken: null,
+    }),
+    useAuth: () => ({
+      signIn: vi.fn(),
+      ensureAuthenticated: vi.fn(),
+    }),
+    useDispute: () => ({
+      listMessages: vi.fn().mockResolvedValue([]),
+    }),
+    useDisputeSocket: () => ({
+      messages,
+      lastDispute: ref(null),
+      connected: ref(false),
+      error: ref(null),
+      connect: vi.fn(),
+      disconnect: vi.fn(),
+      sendMessage: vi.fn(),
+      setHistory: vi.fn(),
+      reset: vi.fn(),
+    }),
+  })
+}
+
 describe('DisputeChat', () => {
   it('prompts for wallet sign-in when unauthenticated', async () => {
-    Object.assign(globalThis, {
-      useAuthStore: () => ({
-        isAuthenticated: false,
-        accessToken: null,
-      }),
-      useAuth: () => ({
-        signIn: vi.fn(),
-        ensureAuthenticated: vi.fn(),
-      }),
-      useDispute: () => ({
-        listMessages: vi.fn().mockResolvedValue([]),
-      }),
-      useDisputeSocket: () => ({
-        messages: ref([]),
-        lastDispute: ref(null),
-        connected: ref(false),
-        error: ref(null),
-        connect: vi.fn(),
-        disconnect: vi.fn(),
-        sendMessage: vi.fn(),
-        setHistory: vi.fn(),
-        reset: vi.fn(),
-      }),
-    })
+    mockGlobals()
 
     const { default: DisputeChat } = await import('../components/DisputeChat.vue')
     const wrapper = mount(DisputeChat, {
@@ -91,5 +101,43 @@ describe('DisputeChat', () => {
     })
     expect(wrapper.text()).toContain('Sign in to chat')
     expect(wrapper.text()).toContain('Dispute chat')
+    expect(wrapper.text()).toContain('Buyer')
+    expect(wrapper.text()).toContain('Seller')
+    expect(wrapper.text()).toContain('Arbitrator')
+  })
+
+  it('labels messages by dispute role', async () => {
+    mockGlobals(ref([
+      {
+        id: 1,
+        dispute_id: 1,
+        sender_wallet: dispute.buyer_address,
+        body: 'Buyer says hello',
+        created_at: '2026-01-01T00:00:00Z',
+      },
+      {
+        id: 2,
+        dispute_id: 1,
+        sender_wallet: dispute.seller_address,
+        body: 'Seller replies',
+        created_at: '2026-01-01T00:01:00Z',
+      },
+    ]))
+
+    vi.resetModules()
+    const { default: DisputeChat } = await import('../components/DisputeChat.vue')
+    const wrapper = mount(DisputeChat, {
+      props: { dispute },
+      global: {
+        stubs: {
+          NuxtLink: true,
+        },
+      },
+    })
+
+    expect(wrapper.text()).toContain('Buyer')
+    expect(wrapper.text()).toContain('Seller')
+    expect(wrapper.text()).toContain('Buyer says hello')
+    expect(wrapper.text()).toContain('Seller replies')
   })
 })

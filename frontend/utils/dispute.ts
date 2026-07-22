@@ -51,3 +51,27 @@ export function formatIsoTimestamp(value: string): string {
   if (Number.isNaN(date.getTime())) return value
   return date.toLocaleString()
 }
+
+export type DisputeSenderRole = 'buyer' | 'seller' | 'arbitrator' | 'unknown'
+
+function sameWallet(a: string | null | undefined, b: string | null | undefined): boolean {
+  if (!a || !b) return false
+  return a.toLowerCase() === b.toLowerCase()
+}
+
+export function disputeSenderRole(
+  dispute: Pick<DisputeRecord, 'buyer_address' | 'seller_address' | 'assigned_arbitrator'>,
+  senderWallet: string,
+): DisputeSenderRole {
+  if (sameWallet(dispute.buyer_address, senderWallet)) return 'buyer'
+  if (sameWallet(dispute.seller_address, senderWallet)) return 'seller'
+  if (sameWallet(dispute.assigned_arbitrator?.wallet_address, senderWallet)) return 'arbitrator'
+  return 'unknown'
+}
+
+export const DISPUTE_SENDER_LABELS: Record<DisputeSenderRole, string> = {
+  buyer: 'Buyer',
+  seller: 'Seller',
+  arbitrator: 'Arbitrator',
+  unknown: 'Participant',
+}
