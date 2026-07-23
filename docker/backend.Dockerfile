@@ -15,6 +15,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY backend/ .
 
+COPY docker/backend-entrypoint.sh /usr/local/bin/backend-entrypoint.sh
+RUN chmod +x /usr/local/bin/backend-entrypoint.sh
+
 # collectstatic must run with DEBUG=False so WhiteNoise's compressed manifest
 # storage generates staticfiles.json. The build has no access to runtime env
 # vars, so pass throwaway values purely to satisfy the production guardrails in
@@ -27,6 +30,6 @@ RUN DJANGO_DEBUG=False \
 
 EXPOSE 8000
 
-# Bind to $PORT when the platform injects one (e.g. Render), defaulting to 8000
-# for local docker-compose.
-CMD ["sh", "-c", "daphne -b 0.0.0.0 -p ${PORT:-8000} aegis.asgi:application"]
+# Runs migrations then Daphne (bound to $PORT, default 8000). docker-compose
+# overrides this with its own command for local development.
+CMD ["backend-entrypoint.sh"]

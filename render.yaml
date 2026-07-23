@@ -14,8 +14,8 @@ services:
     dockerfilePath: ./docker/backend.Dockerfile
     dockerContext: .
     healthCheckPath: /api/health/
-    # Run migrations on boot (free tier has no pre-deploy step), then start Daphne.
-    dockerCommand: sh -c "python manage.py migrate --noinput && daphne -b 0.0.0.0 -p ${PORT:-8000} aegis.asgi:application"
+    # No dockerCommand: the image CMD (docker/backend-entrypoint.sh) runs
+    # migrations on boot, then starts Daphne bound to Render's $PORT.
     envVars:
       - key: DJANGO_DEBUG
         value: "false"
