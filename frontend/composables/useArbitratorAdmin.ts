@@ -24,16 +24,14 @@ export function useArbitratorAdmin() {
     }
   }
 
-  // Collects candidate addresses from ArbitratorGranted logs, then keeps only currently active ones.
+  // Collects candidate addresses from the backend (source of truth for granted
+  // arbitrators, kept in sync on grant/revoke), then keeps only those still
+  // active on-chain. Avoids `eth_getLogs`, which hosted RPCs restrict to a tiny
+  // block range on free tiers.
   async function listArbitrators(): Promise<string[]> {
     const registry = registryReadContract()
-    const logs = await registry.queryFilter(registry.filters.ArbitratorGranted())
-    const candidates = uniqueWalletAddresses(
-      logs.map((log) => {
-        const args = (log as unknown as { args: { arbitrator: string } }).args
-        return args?.arbitrator
-      }).filter(Boolean),
-    )
+    const users = await authenticatedFetch<{ wallet_address: string }[]>('/api/admin/arbitrators/')
+    const candidates = uniqueWalletAddresses(users.map((u) => u.wallet_address).filter(Boolean))
 
     const active: string[] = []
     for (const address of candidates) {

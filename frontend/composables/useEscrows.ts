@@ -10,19 +10,32 @@ export function useEscrows() {
     return normalizeEscrow(raw)
   }
 
-  // Lists escrows where `account` is buyer or seller by scanning EscrowCreated logs.
+  // Lists escrows where `account` is buyer or seller.
+  //
+  // Enumerates records via `nextId` + `getEscrow` (plain eth_call) rather than
+  // scanning `EscrowCreated` logs: hosted RPCs like Alchemy's free tier cap
+  // `eth_getLogs` to a tiny block range (e.g. 10 blocks), which makes a
+  // full-history log query fail outright.
   async function fetchMyEscrows(account: string): Promise<EscrowData[]> {
     const contract = readContract()
-    const asBuyer = await contract.queryFilter(contract.filters.EscrowCreated(null, account))
-    const asSeller = await contract.queryFilter(contract.filters.EscrowCreated(null, null, account))
+    const total = Number(await contract.nextId())
+    if (total === 0) return []
 
-    const ids = new Set<string>()
-    for (const log of [...asBuyer, ...asSeller]) {
-      const id = (log as unknown as { args: { id: bigint } }).args?.id
-      if (id !== undefined) ids.add(id.toString())
+    const target = account.toLowerCase()
+    const ids = Array.from({ length: total }, (_, i) => BigInt(i + 1))
+
+    // Fetch in batches to avoid overwhelming rate-limited RPC endpoints.
+    const BATCH_SIZE = 10
+    const escrows: EscrowData[] = []
+    for (let i = 0; i < ids.length; i += BATCH_SIZE) {
+      const batch = await Promise.all(ids.slice(i, i + BATCH_SIZE).map((id) => fetchEscrow(id)))
+      for (const escrow of batch) {
+        if (escrow.buyer.toLowerCase() === target || escrow.seller.toLowerCase() === target) {
+          escrows.push(escrow)
+        }
+      }
     }
 
-    const escrows = await Promise.all([...ids].map((id) => fetchEscrow(BigInt(id))))
     return escrows.sort((a, b) => Number(b.id - a.id))
   }
 

@@ -3,13 +3,13 @@
 This guide deploys the full suite to the public internet for **$0** using a managed
 PaaS split on free tiers:
 
-| Layer | Platform | Free tier notes |
-|-------|----------|-----------------|
-| Smart contracts | **Ethereum Sepolia** | Test ETH from faucets; RPC from Alchemy free tier |
-| Frontend (Nuxt 4) | **Vercel** | `*.vercel.app` subdomain, HTTPS included |
-| Backend (Django + Daphne) | **Render** | `*.onrender.com` subdomain, Docker web service |
-| Database (Postgres) | **Neon** | Serverless free tier, no 30-day expiry |
-| WebSocket channel layer | **in-memory** | Single instance, no Redis service needed |
+| Layer                     | Platform             | Free tier notes                                   |
+| ------------------------- | -------------------- | ------------------------------------------------- |
+| Smart contracts           | **Ethereum Sepolia** | Test ETH from faucets; RPC from Alchemy free tier |
+| Frontend (Nuxt 4)         | **Vercel**           | `*.vercel.app` subdomain, HTTPS included          |
+| Backend (Django + Daphne) | **Render**           | `*.onrender.com` subdomain, Docker web service    |
+| Database (Postgres)       | **Neon**             | Serverless free tier, no 30-day expiry            |
+| WebSocket channel layer   | **in-memory**        | Single instance, no Redis service needed          |
 
 ```mermaid
 flowchart TD
@@ -80,9 +80,9 @@ forge script script/Deploy.s.sol:Deploy \
 1. Create a Neon project + database named `aegis`.
 2. Copy the **pooled connection string**. It looks like:
 
-   ```
-   postgresql://user:pass@ep-xxx-pooler.region.aws.neon.tech/aegis?sslmode=require
-   ```
+```
+ postgresql://user:pass@ep-xxx-pooler.region.aws.neon.tech/aegis?sslmode=require
+```
 
 3. Keep it for `DATABASE_URL` in Step 3. `sslmode=require` is mandatory for Neon.
 
@@ -99,24 +99,23 @@ then starts Daphne on `$PORT`.
 2. Set the `sync: false` env vars (Dashboard → the service → Environment). Use a
    placeholder for the frontend URL for now — you'll finalize it in Step 5:
 
-   | Var | Value |
-   |-----|-------|
-   | `DATABASE_URL` | Neon string from Step 2 |
-   | `DJANGO_ALLOWED_HOSTS` | `aegis-backend.onrender.com` (your Render host) |
-   | `ADMIN_WALLET_ADDRESSES` | your admin wallet(s), comma-separated |
-   | `CORS_ALLOWED_ORIGINS` | temporary: leave blank / set after Step 4 |
-   | `CSRF_TRUSTED_ORIGINS` | temporary: leave blank / set after Step 4 |
-   | `SIWE_DOMAIN` | temporary: set after Step 4 |
-   | `SIWE_URI` | temporary: set after Step 4 |
+| Var                      | Value                                           |
+| ------------------------ | ----------------------------------------------- |
+| `DATABASE_URL`           | Neon string from Step 2                         |
+| `DJANGO_ALLOWED_HOSTS`   | `aegis-backend.onrender.com` (your Render host) |
+| `ADMIN_WALLET_ADDRESSES` | your admin wallet(s), comma-separated           |
+| `CORS_ALLOWED_ORIGINS`   | temporary: leave blank / set after Step 4       |
+| `CSRF_TRUSTED_ORIGINS`   | temporary: leave blank / set after Step 4       |
+| `SIWE_DOMAIN`            | temporary: set after Step 4                     |
+| `SIWE_URI`               | temporary: set after Step 4                     |
 
-   `DJANGO_SECRET_KEY` is auto-generated, `DJANGO_DEBUG=false`,
-   `SIWE_CHAIN_ID=11155111` are preset in the Blueprint. `REDIS_URL` is left unset
-   on purpose so the in-memory channel layer is used.
-3. Deploy. Verify health once live:
+`DJANGO_SECRET_KEY` is auto-generated, `DJANGO_DEBUG=false`,
+`SIWE_CHAIN_ID=11155111` are preset in the Blueprint. `REDIS_URL` is left unset
+on purpose so the in-memory channel layer is used. 3. Deploy. Verify health once live:
 
-   ```bash
-   curl https://aegis-backend.onrender.com/api/health/   # -> {"status":"ok"}
-   ```
+```bash
+ curl https://aegis-backend.onrender.com/api/health/   # -> {"status":"ok"}
+```
 
 > With `DJANGO_DEBUG=false`, the backend enforces HTTPS redirect, HSTS, secure
 > cookies, and trusts Render's `X-Forwarded-Proto` — no extra config needed.
@@ -130,14 +129,14 @@ then starts Daphne on `$PORT`.
    `vercel.json` needed).
 3. Add Environment Variables (Production):
 
-   | Var | Value |
-   |-----|-------|
-   | `NUXT_PUBLIC_APP_NAME` | `Aegis Escrow` |
-   | `NUXT_PUBLIC_BACKEND_URL` | `https://aegis-backend.onrender.com` |
-   | `NUXT_PUBLIC_RPC_URL` | your Alchemy Sepolia URL |
-   | `NUXT_PUBLIC_CHAIN_ID` | `11155111` |
-   | `NUXT_PUBLIC_ESCROW_FACTORY_ADDRESS` | from Step 1 |
-   | `NUXT_PUBLIC_ARBITRATOR_REGISTRY_ADDRESS` | from Step 1 |
+| Var                                       | Value                                |
+| ----------------------------------------- | ------------------------------------ |
+| `NUXT_PUBLIC_APP_NAME`                    | `Aegis Escrow`                       |
+| `NUXT_PUBLIC_BACKEND_URL`                 | `https://aegis-backend.onrender.com` |
+| `NUXT_PUBLIC_RPC_URL`                     | your Alchemy Sepolia URL             |
+| `NUXT_PUBLIC_CHAIN_ID`                    | `11155111`                           |
+| `NUXT_PUBLIC_ESCROW_FACTORY_ADDRESS`      | from Step 1                          |
+| `NUXT_PUBLIC_ARBITRATOR_REGISTRY_ADDRESS` | from Step 1                          |
 
 4. Deploy and note the URL, e.g. `https://aegis-escrow.vercel.app`.
 
@@ -151,12 +150,12 @@ then starts Daphne on `$PORT`.
 
 Back on Render, set these to the exact Vercel URL from Step 4, then redeploy:
 
-| Var | Value |
-|-----|-------|
-| `CORS_ALLOWED_ORIGINS` | `https://aegis-escrow.vercel.app` |
-| `CSRF_TRUSTED_ORIGINS` | `https://aegis-escrow.vercel.app` |
-| `SIWE_DOMAIN` | `aegis-escrow.vercel.app` (host only, no scheme) |
-| `SIWE_URI` | `https://aegis-escrow.vercel.app` |
+| Var                    | Value                                            |
+| ---------------------- | ------------------------------------------------ |
+| `CORS_ALLOWED_ORIGINS` | `https://aegis-escrow.vercel.app`                |
+| `CSRF_TRUSTED_ORIGINS` | `https://aegis-escrow.vercel.app`                |
+| `SIWE_DOMAIN`          | `aegis-escrow.vercel.app` (host only, no scheme) |
+| `SIWE_URI`             | `https://aegis-escrow.vercel.app`                |
 
 `SIWE_DOMAIN` / `SIWE_URI` **must** match the browser origin or Sign-In With
 Ethereum verification fails.
@@ -170,10 +169,11 @@ Ethereum verification fails.
 2. Go to `/admin` and grant the **arbitrator** role to a wallet (on-chain tx via
    `ArbitratorRegistry`).
 3. Run the full lifecycle end-to-end on Sepolia:
-   - Buyer: create escrow → fund → (seller) accept → (seller) mark delivered →
-     buyer confirm → payment released.
-   - Dispute path: raise dispute → open dispute chat (real-time over **WSS**) with
-     buyer/seller/arbitrator → arbitrator resolves (refund / pay / split).
+
+- Buyer: create escrow → fund → (seller) accept → (seller) mark delivered →
+  buyer confirm → payment released.
+- Dispute path: raise dispute → open dispute chat (real-time over **WSS**) with
+  buyer/seller/arbitrator → arbitrator resolves (refund / pay / split).
 
 If the chat socket fails to connect, re-check `CORS_ALLOWED_ORIGINS`,
 `SIWE_DOMAIN`, and that `NUXT_PUBLIC_BACKEND_URL` uses `https://`.
@@ -189,19 +189,3 @@ If the chat socket fails to connect, re-check `CORS_ALLOWED_ORIGINS`,
   [Sepolia Etherscan](https://sepolia.etherscan.io).
 
 ---
-
-## Always-on alternative
-
-To avoid Render's free-tier sleep, deploy the same Docker image on
-[Koyeb](https://koyeb.com)'s free instance (stays warm) or
-[Fly.io](https://fly.io) instead of Render — the env vars are identical. To scale
-WebSockets across more than one instance, provision a free Redis (e.g.
-[Upstash](https://upstash.com)) and set `REDIS_URL`; the backend automatically
-switches from the in-memory layer to `channels_redis`.
-
----
-
-## Environment variable reference
-
-See [.env.example](.env.example) for the complete, commented list of every
-variable used across contracts, backend, and frontend (local and production).

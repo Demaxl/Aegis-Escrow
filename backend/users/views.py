@@ -95,9 +95,13 @@ class MeView(APIView):
 
 
 class AdminArbitratorUpsertView(APIView):
-    """Create or upgrade a backend user to the arbitrator role."""
+    """List arbitrators, or create/upgrade a backend user to the arbitrator role."""
 
     permission_classes = [IsAuthenticated, IsAdmin]
+
+    def get(self, request):
+        arbitrators = User.objects.filter(role=User.Role.ARBITRATOR)
+        return Response(UserSerializer(arbitrators, many=True).data)
 
     def post(self, request):
         serializer = WalletAddressSerializer(data=request.data)

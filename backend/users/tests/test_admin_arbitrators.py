@@ -36,6 +36,24 @@ def plain_api(api):
     return _auth(api, account.address, role=User.Role.USER)
 
 
+def test_admin_can_list_arbitrators(admin_api):
+    arbitrator = Account.create().address
+    User.objects.create_user(wallet_address=arbitrator, role=User.Role.ARBITRATOR)
+    User.objects.create_user(wallet_address=Account.create().address, role=User.Role.USER)
+    User.objects.create_user(wallet_address=Account.create().address, role=User.Role.ADMIN)
+
+    response = admin_api.get(reverse('admin-arbitrator-upsert'))
+
+    assert response.status_code == 200, response.data
+    addresses = {row['wallet_address'].lower() for row in response.data}
+    assert addresses == {arbitrator.lower()}
+    assert all(row['role'] == User.Role.ARBITRATOR for row in response.data)
+
+
+def test_non_admin_cannot_list_arbitrators(plain_api):
+    assert plain_api.get(reverse('admin-arbitrator-upsert')).status_code == 403
+
+
 def test_admin_can_upsert_arbitrator_user(admin_api):
     target = Account.create().address
     response = admin_api.post(
