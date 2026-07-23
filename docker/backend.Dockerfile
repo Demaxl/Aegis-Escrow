@@ -19,4 +19,6 @@ RUN DJANGO_DEBUG=False python manage.py collectstatic --noinput
 
 EXPOSE 8000
 
-CMD ["daphne", "-b", "0.0.0.0", "-p", "8000", "aegis.asgi:application"]
+# Bind to $PORT when the platform injects one (e.g. Render), defaulting to 8000
+# for local docker-compose.
+CMD ["sh", "-c", "daphne -b 0.0.0.0 -p ${PORT:-8000} aegis.asgi:application"]

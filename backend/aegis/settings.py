@@ -116,22 +116,34 @@ else:
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
-CHANNEL_LAYERS = {
-    'default': {
-        'BACKEND': 'channels_redis.core.RedisChannelLayer',
-        'CONFIG': {
-            # `socket_timeout=None` prevents redis-py 8.x's default 5s read
-            # timeout from aborting the channel layer's blocking BZPOPMIN,
-            # which otherwise tears down idle WebSocket consumers every ~5s.
-            'hosts': [
-                {
-                    'address': env('REDIS_URL', default='redis://localhost:6379/0'),
-                    'socket_timeout': None,
-                }
-            ],
+# When REDIS_URL is set (local docker, or a managed Redis in production) use the
+# Redis channel layer, which is required to scale WebSockets across processes.
+# When it is unset (e.g. a single free-tier instance) fall back to the in-memory
+# layer so dispute chat still works without provisioning a Redis service.
+_REDIS_URL = env('REDIS_URL', default='')
+if _REDIS_URL:
+    CHANNEL_LAYERS = {
+        'default': {
+            'BACKEND': 'channels_redis.core.RedisChannelLayer',
+            'CONFIG': {
+                # `socket_timeout=None` prevents redis-py 8.x's default 5s read
+                # timeout from aborting the channel layer's blocking BZPOPMIN,
+                # which otherwise tears down idle WebSocket consumers every ~5s.
+                'hosts': [
+                    {
+                        'address': _REDIS_URL,
+                        'socket_timeout': None,
+                    }
+                ],
+            },
         },
-    },
-}
+    }
+else:
+    CHANNEL_LAYERS = {
+        'default': {
+            'BACKEND': 'channels.layers.InMemoryChannelLayer',
+        },
+    }
 
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [

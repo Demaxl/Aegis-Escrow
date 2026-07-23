@@ -1,0 +1,45 @@
+# Render Blueprint for the Aegis Escrow backend (Django + Daphne / ASGI).
+# One free Docker web service. Postgres is hosted separately on Neon (free),
+# and the WebSocket channel layer runs in-memory (no Redis service required).
+#
+# Deploy: Render Dashboard -> New -> Blueprint -> point at this repo.
+# Fill the `sync: false` values (marked below) in the Render dashboard after the
+# frontend URL is known. See DEPLOYMENT.md for the full walkthrough.
+services:
+  - type: web
+    name: aegis-backend
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerfilePath: ./docker/backend.Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health/
+    # Run migrations on boot (free tier has no pre-deploy step), then start Daphne.
+    dockerCommand: sh -c "python manage.py migrate --noinput && daphne -b 0.0.0.0 -p ${PORT:-8000} aegis.asgi:application"
+    envVars:
+      - key: DJANGO_DEBUG
+        value: "false"
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: SIWE_CHAIN_ID
+        value: "11155111"
+      # Neon connection string, e.g. postgresql://user:pass@ep-xxx.neon.tech/aegis?sslmode=require
+      - key: DATABASE_URL
+        sync: false
+      # Render-provided host, e.g. aegis-backend.onrender.com
+      - key: DJANGO_ALLOWED_HOSTS
+        sync: false
+      # Vercel frontend origin, e.g. https://aegis-escrow.vercel.app
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false
+      - key: CSRF_TRUSTED_ORIGINS
+        sync: false
+      # Frontend host without scheme, e.g. aegis-escrow.vercel.app
+      - key: SIWE_DOMAIN
+        sync: false
+      # Frontend origin with scheme, e.g. https://aegis-escrow.vercel.app
+      - key: SIWE_URI
+        sync: false
+      # Comma-separated wallet addresses that receive the backend ADMIN role
+      - key: ADMIN_WALLET_ADDRESSES
+        sync: false
