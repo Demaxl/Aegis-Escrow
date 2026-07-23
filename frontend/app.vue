@@ -19,6 +19,11 @@ const appName = config.public.appName
 useHead({
   title: appName,
   meta: [{ name: 'description', content: 'Decentralized escrow platform for secure peer-to-peer transactions.' }],
+  link: [
+    { rel: 'icon', type: 'image/png', sizes: '32x32', href: '/favicon-32.png' },
+    { rel: 'icon', type: 'image/png', sizes: '16x16', href: '/favicon-16.png' },
+    { rel: 'apple-touch-icon', sizes: '192x192', href: '/icon-192.png' },
+  ],
 })
 
 // onMounted(() => {
