@@ -17,6 +17,9 @@ Foundry project for the Aegis Escrow protocol (Phase 1).
 forge build
 forge test -vvv
 forge coverage --report summary
+
+# Phase 5 security suite (reentrancy, access control, pause, fee snapshots, splits)
+forge test --match-contract EscrowFactorySecurityTest -vvv
 ```
 
 ## Deployment
@@ -54,3 +57,5 @@ CREATED → FUNDED → ACCEPTED → DELIVERED → COMPLETED
 - Pull-payment pattern for withdrawals
 - CEI ordering on fund-moving functions
 - Custom errors for gas-efficient reverts
+- Phase 5 suite: `test/EscrowFactory.security.t.sol` (withdraw/withdrawFees reentrancy, access matrix, pause scope, fee snapshots, dispute splits)
+- See [docs/SECURITY_CHECKLIST.md](../docs/SECURITY_CHECKLIST.md) for the full checklist

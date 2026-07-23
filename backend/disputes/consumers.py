@@ -41,6 +41,14 @@ class DisputeChatConsumer(AsyncJsonWebsocketConsumer):
 
     async def receive_json(self, content, **kwargs):
         user = self.scope['user']
+        dispute = await self._get_dispute(self.dispute_id)
+        if dispute is None:
+            await self.close(code=4404)
+            return
+        if not await self._can_access(user, dispute):
+            await self.close(code=4403)
+            return
+
         body = (content.get('body') or '').strip()
         if not body:
             await self.send_json({'error': 'Message body is required.'})

@@ -140,4 +140,32 @@ describe('DisputeChat', () => {
     expect(wrapper.text()).toContain('Buyer says hello')
     expect(wrapper.text()).toContain('Seller replies')
   })
+
+  it('renders HTML payloads as text (no v-html XSS)', async () => {
+    const xssBody = '<img src=x onerror="alert(1)"> <script>alert(2)</script>'
+    mockGlobals(ref([
+      {
+        id: 1,
+        dispute_id: 1,
+        sender_wallet: dispute.buyer_address,
+        body: xssBody,
+        created_at: '2026-01-01T00:00:00Z',
+      },
+    ]))
+
+    vi.resetModules()
+    const { default: DisputeChat } = await import('../components/DisputeChat.vue')
+    const wrapper = mount(DisputeChat, {
+      props: { dispute },
+      global: {
+        stubs: {
+          NuxtLink: true,
+        },
+      },
+    })
+
+    expect(wrapper.html()).not.toContain('<img src=x')
+    expect(wrapper.html()).not.toContain('<script>')
+    expect(wrapper.text()).toContain(xssBody)
+  })
 })

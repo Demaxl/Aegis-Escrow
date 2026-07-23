@@ -143,7 +143,26 @@ pytest
 ```
 
 See `.env.example` for backend configuration (`SIWE_*`, `JWT_*`,
-`CORS_ALLOWED_ORIGINS`).
+`CORS_ALLOWED_ORIGINS`, `CSRF_TRUSTED_ORIGINS`, throttle and production
+`SECURE_*` knobs).
+
+## Security (Phase 5)
+
+Hardening checklist: [docs/SECURITY_CHECKLIST.md](docs/SECURITY_CHECKLIST.md).
+
+```bash
+# Contracts — reentrancy, access control, pause, fee snapshots, dispute splits
+cd contracts && forge test --match-contract EscrowFactorySecurityTest -vvv
+
+# Backend — auth bypass, IDOR, privilege escalation, throttles, WS authz drift
+cd backend && pytest disputes/tests/test_security_hardening.py -q
+
+# Frontend — chat XSS text-escaping regression
+cd frontend && npm run test -- test/DisputeChat.test.ts
+```
+
+Production (`DJANGO_DEBUG=false`) requires a non-default `DJANGO_SECRET_KEY` and an
+explicit `DJANGO_ALLOWED_HOSTS` list (never `*`).
 
 ## Reference
 

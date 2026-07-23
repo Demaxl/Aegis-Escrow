@@ -2,6 +2,7 @@ from django.conf import settings
 from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import AnonRateThrottle, SimpleRateThrottle
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 
@@ -18,11 +19,24 @@ from .serializers import (
 from .siwe_auth import SiweAuthError, create_nonce, verify_message
 
 
+class SiweRateThrottle(SimpleRateThrottle):
+    """Strict per-IP throttle for SIWE nonce/verify endpoints."""
+
+    scope = 'siwe'
+
+    def get_cache_key(self, request, view):
+        return self.cache_format % {
+            'scope': self.scope,
+            'ident': self.get_ident(request),
+        }
+
+
 class NonceView(APIView):
     """Issues a single-use nonce for a wallet to build its SIWE message."""
 
     permission_classes = [AllowAny]
     authentication_classes = []
+    throttle_classes = [AnonRateThrottle, SiweRateThrottle]
 
     def post(self, request):
         serializer = NonceRequestSerializer(data=request.data)
@@ -50,6 +64,7 @@ class VerifyView(APIView):
 
     permission_classes = [AllowAny]
     authentication_classes = []
+    throttle_classes = [AnonRateThrottle, SiweRateThrottle]
 
     def post(self, request):
         serializer = VerifySerializer(data=request.data)

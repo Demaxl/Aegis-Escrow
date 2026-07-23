@@ -44,6 +44,9 @@ jobs:
       REDIS_URL: redis://localhost:6379/0
       DJANGO_SECRET_KEY: ci-secret-key
       DJANGO_DEBUG: 'false'
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,testserver
+      CSRF_TRUSTED_ORIGINS: http://localhost:3000
+      SECURE_SSL_REDIRECT: 'false'
 
     steps:
       - uses: actions/checkout@v4

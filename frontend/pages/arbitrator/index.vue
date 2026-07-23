@@ -45,6 +45,11 @@
 <script setup lang="ts">
 import type { DisputeRecord } from '~/utils/dispute'
 
+definePageMeta({
+  middleware: 'require-role',
+  roles: ['arbitrator', 'admin'],
+})
+
 const wallet = useWalletStore()
 const auth = useAuthStore()
 const { signIn } = useAuth()

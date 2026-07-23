@@ -3,6 +3,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import environ
+from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -11,9 +12,20 @@ env = environ.Env(
 )
 environ.Env.read_env(os.path.join(BASE_DIR.parent, '.env'))
 
-SECRET_KEY = env('DJANGO_SECRET_KEY', default='dev-insecure-secret-key')
+_INSECURE_SECRET_KEY = 'dev-insecure-secret-key'
+SECRET_KEY = env('DJANGO_SECRET_KEY', default=_INSECURE_SECRET_KEY)
 DEBUG = env.bool('DJANGO_DEBUG', default=True)
 ALLOWED_HOSTS = env.list('DJANGO_ALLOWED_HOSTS', default=['*'])
+
+if not DEBUG:
+    if SECRET_KEY == _INSECURE_SECRET_KEY or not SECRET_KEY:
+        raise ImproperlyConfigured(
+            'DJANGO_SECRET_KEY must be set to a non-default value when DJANGO_DEBUG=False.'
+        )
+    if not ALLOWED_HOSTS or '*' in ALLOWED_HOSTS:
+        raise ImproperlyConfigured(
+            'DJANGO_ALLOWED_HOSTS must be an explicit host list when DJANGO_DEBUG=False.'
+        )
 
 INSTALLED_APPS = [
     'daphne',
@@ -133,6 +145,16 @@ REST_FRAMEWORK = {
     ],
     'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
     'PAGE_SIZE': 20,
+    'DEFAULT_THROTTLE_CLASSES': [
+        'rest_framework.throttling.AnonRateThrottle',
+        'rest_framework.throttling.UserRateThrottle',
+    ],
+    'DEFAULT_THROTTLE_RATES': {
+        'anon': env('DRF_THROTTLE_ANON', default='60/min'),
+        'user': env('DRF_THROTTLE_USER', default='120/min'),
+        'siwe': env('DRF_THROTTLE_SIWE', default='20/min'),
+        'dispute_write': env('DRF_THROTTLE_DISPUTE_WRITE', default='30/min'),
+    },
 }
 
 SIMPLE_JWT = {
@@ -172,3 +194,22 @@ CORS_ALLOWED_ORIGINS = env.list(
     'CORS_ALLOWED_ORIGINS',
     default=['http://localhost:3000', 'http://127.0.0.1:3000'],
 )
+
+CSRF_TRUSTED_ORIGINS = env.list(
+    'CSRF_TRUSTED_ORIGINS',
+    default=['http://localhost:3000', 'http://127.0.0.1:3000'],
+)
+
+# Production HTTPS / browser hardening (enabled when DEBUG=False).
+if not DEBUG:
+    SECURE_SSL_REDIRECT = env.bool('SECURE_SSL_REDIRECT', default=True)
+    SECURE_HSTS_SECONDS = env.int('SECURE_HSTS_SECONDS', default=31536000)
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = env.bool('SECURE_HSTS_INCLUDE_SUBDOMAINS', default=True)
+    SECURE_HSTS_PRELOAD = env.bool('SECURE_HSTS_PRELOAD', default=False)
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    SECURE_REFERRER_POLICY = env('SECURE_REFERRER_POLICY', default='same-origin')
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    X_FRAME_OPTIONS = 'DENY'
+    if env.bool('SECURE_PROXY_SSL_HEADER', default=True):
+        SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')

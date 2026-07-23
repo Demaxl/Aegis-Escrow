@@ -101,6 +101,11 @@
 <script setup lang="ts">
 import { parseWalletAddress } from '~/utils/arbitratorAdmin'
 
+definePageMeta({
+  middleware: 'require-role',
+  roles: ['admin'],
+})
+
 const wallet = useWalletStore()
 const auth = useAuthStore()
 const { signIn } = useAuth()

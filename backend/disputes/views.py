@@ -4,6 +4,7 @@ from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.generics import ListAPIView
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import UserRateThrottle
 from rest_framework.views import APIView
 
 from users.models import User
@@ -18,6 +19,12 @@ from .serializers import (
     MessageSerializer,
 )
 from .services import broadcast_dispute_event
+
+
+class DisputeWriteRateThrottle(UserRateThrottle):
+    """Per-user throttle for dispute create/claim writes."""
+
+    scope = 'dispute_write'
 
 
 def _get_dispute_or_404(pk: int) -> Dispute:
@@ -47,6 +54,12 @@ def _visible_disputes_for(user):
 
 class DisputeListCreateView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [UserRateThrottle]
+
+    def get_throttles(self):
+        if self.request.method == 'POST':
+            return [UserRateThrottle(), DisputeWriteRateThrottle()]
+        return [UserRateThrottle()]
 
     def get(self, request):
         qs = _visible_disputes_for(request.user).select_related('assigned_arbitrator')
@@ -118,6 +131,7 @@ class DisputeDetailView(APIView):
 
 class DisputeClaimView(APIView):
     permission_classes = [IsAuthenticated, IsArbitrator]
+    throttle_classes = [UserRateThrottle, DisputeWriteRateThrottle]
 
     def post(self, request, pk):
         dispute = _get_dispute_or_404(pk)
@@ -163,6 +177,7 @@ class ArbitratorDisputeListView(APIView):
 class DisputeMessageListView(ListAPIView):
     permission_classes = [IsAuthenticated, IsDisputeParticipant]
     serializer_class = MessageSerializer
+    throttle_classes = [UserRateThrottle]
 
     def get_queryset(self):
         dispute = _get_dispute_or_404(self.kwargs['pk'])
