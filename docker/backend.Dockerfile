@@ -15,7 +15,15 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY backend/ .
 
-RUN DJANGO_DEBUG=False python manage.py collectstatic --noinput
+# collectstatic must run with DEBUG=False so WhiteNoise's compressed manifest
+# storage generates staticfiles.json. The build has no access to runtime env
+# vars, so pass throwaway values purely to satisfy the production guardrails in
+# settings.py. Real values are injected at runtime by the platform and override
+# these; they never reach a running container.
+RUN DJANGO_DEBUG=False \
+    DJANGO_SECRET_KEY=build-time-collectstatic-not-a-secret \
+    DJANGO_ALLOWED_HOSTS=localhost \
+    python manage.py collectstatic --noinput
 
 EXPOSE 8000
 
